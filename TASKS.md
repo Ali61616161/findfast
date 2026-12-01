@@ -26,7 +26,7 @@ Kurallar: `new/delete` yok, hep `memory::allocate / make / destroy / deallocate`
 Ek işler (denge için): Görev 1 = katkı beyanı + siteye yükleme, Görev 2 = kendi testleri (`my_tests.cpp`), Görev 3 = rapor.
 
 ## Nasıl çalışacağız
-1. Görev 1 önce TASK 1-2'yi (alanlar + constructor + yardımcılar) yazıp `main`'e push'lar. B ve C bunun üstüne yazar. (Görev 1 bitene kadar Görev 2 ve 3 kendi metotlarının mantığını kağıtta planlasın.)
+1. Görev 1 önce TASK 1-2'yi (alanlar + constructor + yardımcılar) yazıp `main`'e push'lar. Görev 2 ve 3 bunun üstüne yazar. (Görev 1 bitene kadar Görev 2 ve 3 kendi metotlarının mantığını kağıtta planlasın.)
 2. Her kişi kendi branch'inde çalışır (`gorev1`, `gorev2`, `gorev3`), bitince `main`'e birleştirir (Pull Request).
 3. Hepsi birleşince: `g++ -O2 -std=c++17 findfast.cpp -o findfast && ./findfast --test all` -> `SUMMARY 20/20`.
 4. Siteye `findfast.cpp` yüklenir.
