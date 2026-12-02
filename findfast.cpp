@@ -136,10 +136,54 @@ using IndexPtr = unique_ptr<Index, IndexDeleter>;
 // BEGIN STUDENT IMPLEMENTATION
 namespace findfast {
 class StudentIndex final : public Index {
-    // TASK 1: Add fields and private helpers for your chosen structure.
+    // TASK 1: Alanlar ve yardımcılar (zincirleme hash tablosu)
+
+    // Tablodaki her kelime bir Node: kelime + liste numarası + aynı kovadaki sıradaki düğüm.
+    struct Node {
+        Record rec;   // rec.word = kelime (Key), rec.list = liste numarası
+        Node* next;   // aynı kovadaki bir sonraki düğüm (yoksa nullptr)
+        Node(string_view w, ListId l, Node* n) : rec(w, l), next(n) {}
+    };
+
+    Node** table_ = nullptr;  // kovaların dizisi; her kova bir bağlı listenin başı
+    size_t cap_ = 0;          // kova sayısı
+    size_t count_ = 0;        // tablodaki farklı kelime sayısı
+
+    // Kelimeyi sayıya çevirir (FNV-1a). Kova numarası = hash(kelime) % cap_
+    static size_t hash(string_view w) {
+        uint64_t h = 1469598103934665603ULL;
+        for (unsigned char c : w) {
+            h ^= c;
+            h *= 1099511628211ULL;
+        }
+        return static_cast<size_t>(h);
+    }
+
+    // n kovalık boş (hepsi nullptr) bir tablo ayırır.
+    Node** make_table(size_t n) {
+        auto** t = static_cast<Node**>(memory::allocate(n * sizeof(Node*)));
+        for (size_t i = 0; i < n; ++i) t[i] = nullptr;
+        return t;
+    }
+
+    // Bütün düğümleri siler (tablo dizisini silmez), kovaları boşaltır, sayacı sıfırlar.
+    void free_nodes() noexcept {
+        for (size_t i = 0; i < cap_; ++i) {
+            Node* n = table_[i];
+            while (n) {
+                Node* next = n->next;
+                memory::destroy(n);
+                n = next;
+            }
+            table_[i] = nullptr;
+        }
+        count_ = 0;
+    }
 public:
     StudentIndex() {
-        // TASK 2: Set up an empty structure.
+        // TASK 2: Boş tablo kur: 16 kova ile başla.
+        cap_ = 16;
+        table_ = make_table(cap_);
     }
     StudentIndex(const StudentIndex&) = delete;
     StudentIndex& operator=(const StudentIndex&) = delete;
@@ -157,8 +201,8 @@ public:
         throw logic_error("TODO erase");
     }
     size_t size() const override {
-        // TASK 6: Return the number of distinct words.
-        return 0;
+        // TASK 6: Farklı kelime sayısını döndür.
+        return count_;
     }
 
     void clear() override {
