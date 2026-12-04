@@ -19,7 +19,7 @@ Hedef: `SUMMARY 20/20`. Sonra siteden `findfast.cpp` yüklenir.
 | Kişi | Branch | Yapı |
 |---|---|---|
 | Ali | `ali-chaining` | Zincirleme hash tablosu |
-| Arkadaş 1 | `arkadas1-open` | Açık adresli hash tablosu |
+| Ata | `arkadas1-open` | Açık adresli hash tablosu |
 | Arkadaş 2 | `arkadas2-tree` | AVL / red-black ağaç veya trie |
 
 Herkes kendi branch'inde çalışır, `main`'e sadece teslim edilecek sürüm girer.
