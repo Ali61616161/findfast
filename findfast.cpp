@@ -136,81 +136,138 @@ using IndexPtr = unique_ptr<Index, IndexDeleter>;
 // BEGIN STUDENT IMPLEMENTATION
 namespace findfast {
 class StudentIndex final : public Index {
-    // TASK 1: Alanlar ve yardımcılar (zincirleme hash tablosu)
-
-    // Tablodaki her kelime bir Node: kelime + liste numarası + aynı kovadaki sıradaki düğüm.
-    struct Node {
-        Record rec;   // rec.word = kelime (Key), rec.list = liste numarası
-        Node* next;   // aynı kovadaki bir sonraki düğüm (yoksa nullptr)
-        Node(string_view w, ListId l, Node* n) : rec(w, l), next(n) {}
+    struct Slot {
+        Record record;
+        Slot(string_view word, ListId list) : record(word, list) {}
     };
 
-    Node** table_ = nullptr;  // kovaların dizisi; her kova bir bağlı listenin başı
-    size_t cap_ = 0;          // kova sayısı
-    size_t count_ = 0;        // tablodaki farklı kelime sayısı
+    Slot** slots_ = nullptr;
+    unsigned char* state_ = nullptr; // 0 = empty, 1 = full, 2 = deleted
+    size_t cap_ = 16;
+    size_t size_ = 0;
+    size_t used_ = 0; // full + deleted slots
 
-    // Kelimeyi sayıya çevirir (FNV-1a). Kova numarası = hash(kelime) % cap_
-    static size_t hash(string_view w) {
-        uint64_t h = 1469598103934665603ULL;
-        for (unsigned char c : w) {
+    static size_t hash(string_view word) noexcept {
+        size_t h = static_cast<size_t>(1469598103934665603ull);
+        for (unsigned char c : word) {
             h ^= c;
-            h *= 1099511628211ULL;
+            h *= static_cast<size_t>(1099511628211ull);
         }
-        return static_cast<size_t>(h);
+        return h;
     }
 
-    // n kovalık boş (hepsi nullptr) bir tablo ayırır.
-    Node** make_table(size_t n) {
-        auto** t = static_cast<Node**>(memory::allocate(n * sizeof(Node*)));
-        for (size_t i = 0; i < n; ++i) t[i] = nullptr;
-        return t;
-    }
+    void grow() {
+        const size_t new_cap = cap_ * 2;
+        auto** next_slots = static_cast<Slot**>(memory::allocate(new_cap * sizeof(Slot*)));
+        auto* next_state = static_cast<unsigned char*>(memory::allocate(new_cap));
+        for (size_t i = 0; i < new_cap; ++i) {
+            next_slots[i] = nullptr;
+            next_state[i] = 0;
+        }
 
-    // Bütün düğümleri siler (tablo dizisini silmez), kovaları boşaltır, sayacı sıfırlar.
-    void free_nodes() noexcept {
         for (size_t i = 0; i < cap_; ++i) {
-            Node* n = table_[i];
-            while (n) {
-                Node* next = n->next;
-                memory::destroy(n);
-                n = next;
-            }
-            table_[i] = nullptr;
+            if (state_[i] != 1) continue;
+            Slot* slot = slots_[i];
+            size_t j = hash(slot->record.word.view()) % new_cap;
+            while (next_state[j] == 1) j = (j + 1) % new_cap;
+            next_slots[j] = slot;
+            next_state[j] = 1;
         }
-        count_ = 0;
+
+        memory::deallocate(slots_);
+        memory::deallocate(state_);
+        slots_ = next_slots;
+        state_ = next_state;
+        cap_ = new_cap;
+        used_ = size_;
     }
+
 public:
     StudentIndex() {
-        // TASK 2: Boş tablo kur: 16 kova ile başla.
-        cap_ = 16;
-        table_ = make_table(cap_);
+        slots_ = static_cast<Slot**>(memory::allocate(cap_ * sizeof(Slot*)));
+        try {
+            state_ = static_cast<unsigned char*>(memory::allocate(cap_));
+        } catch (...) {
+            memory::deallocate(slots_);
+            slots_ = nullptr;
+            throw;
+        }
+        for (size_t i = 0; i < cap_; ++i) {
+            slots_[i] = nullptr;
+            state_[i] = 0;
+        }
     }
+
     StudentIndex(const StudentIndex&) = delete;
     StudentIndex& operator=(const StudentIndex&) = delete;
 
-    void put([[maybe_unused]] string_view word, [[maybe_unused]] ListId list) override {
-        // TASK 3: Insert an owned key or update its existing value.
-        throw logic_error("TODO put");
-    }
-    bool find([[maybe_unused]] string_view word, [[maybe_unused]] ListId& result) override {
-        // TASK 4: Return the value on a hit and leave the output alone on a miss.
-        throw logic_error("TODO find");
-    }
-    bool erase([[maybe_unused]] string_view word) override {
-        // TASK 5: Remove the key and release its owned storage.
-        throw logic_error("TODO erase");
-    }
-    size_t size() const override {
-        // TASK 6: Farklı kelime sayısını döndür.
-        return count_;
+    void put(string_view word, ListId list) override {
+        size_t i = hash(word) % cap_;
+        for (size_t n = 0; n < cap_; ++n) {
+            if (state_[i] == 0) break;
+            if (state_[i] == 1 && slots_[i]->record.word.view() == word) {
+                slots_[i]->record.list = list;
+                return;
+            }
+            i = (i + 1) % cap_;
+        }
+
+        if ((used_ + 1) * 10 >= cap_ * 7) grow();
+
+        i = hash(word) % cap_;
+        while (state_[i] == 1) i = (i + 1) % cap_;
+        Slot* slot = memory::make<Slot>(word, list);
+        if (state_[i] == 0) ++used_;
+        slots_[i] = slot;
+        state_[i] = 1;
+        ++size_;
     }
 
+    bool find(string_view word, ListId& result) override {
+        size_t i = hash(word) % cap_;
+        for (size_t n = 0; n < cap_; ++n) {
+            if (state_[i] == 0) return false;
+            if (state_[i] == 1 && slots_[i]->record.word.view() == word) {
+                result = slots_[i]->record.list;
+                return true;
+            }
+            i = (i + 1) % cap_;
+        }
+        return false;
+    }
+
+    bool erase(string_view word) override {
+        size_t i = hash(word) % cap_;
+        for (size_t n = 0; n < cap_; ++n) {
+            if (state_[i] == 0) return false;
+            if (state_[i] == 1 && slots_[i]->record.word.view() == word) {
+                memory::destroy(slots_[i]);
+                slots_[i] = nullptr;
+                state_[i] = 2;
+                --size_;
+                return true;
+            }
+            i = (i + 1) % cap_;
+        }
+        return false;
+    }
+
+    size_t size() const override { return size_; }
+
     void clear() override {
-        // TASK 7: Release storage and reset the fields for reuse.
+        for (size_t i = 0; i < cap_; ++i) {
+            if (state_[i] == 1) memory::destroy(slots_[i]);
+            slots_[i] = nullptr;
+            state_[i] = 0;
+        }
+        size_ = 0;
+        used_ = 0;
     }
 
     ~StudentIndex() override {
-        // TASK 8: Release all remaining storage.
+        clear();
+        memory::deallocate(slots_);
+        memory::deallocate(state_);
     }
 };
 
