@@ -20,7 +20,7 @@ Hedef: `SUMMARY 20/20`. Sonra siteden `findfast.cpp` yüklenir.
 |---|---|---|
 | Ali | `ali-chaining` | Zincirleme hash tablosu |
 | Ata | `arkadas1-open` | Açık adresli hash tablosu |
-| Arkadaş 2 | `arkadas2-tree` | AVL / red-black ağaç veya trie |
+| Berk | `arkadas2-tree` | AVL / red-black ağaç veya trie |
 
 Herkes kendi branch'inde çalışır, `main`'e sadece teslim edilecek sürüm girer.
 Her sürüm 20/20 almalı; sonra benchmark süresi ve tepe bellek karşılaştırılır (rapora yazılır).
