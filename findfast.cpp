@@ -166,6 +166,26 @@ class StudentIndex final : public Index {
         return t;
     }
 
+    // TASK 3 (Görev 2): Kova sayısını 2 katına çıkarır, düğümleri yeni kovalara taşır.
+    // Düğümler kopyalanmaz, sadece next pointer'ları değişir; eski dizi silinir.
+    void grow() {
+        size_t new_cap = cap_ * 2;
+        Node** new_table = make_table(new_cap);
+        for (size_t i = 0; i < cap_; ++i) {
+            Node* n = table_[i];
+            while (n) {
+                Node* next = n->next;                          // taşımadan önce sıradakini sakla
+                size_t j = hash(n->rec.word.view()) % new_cap; // yeni cap ile yeni kova
+                n->next = new_table[j];                        // yeni kovanın başına ekle
+                new_table[j] = n;
+                n = next;
+            }
+        }
+        memory::deallocate(table_);  // eski kova dizisi (düğümler artık yenide)
+        table_ = new_table;
+        cap_ = new_cap;
+    }
+
     // Bütün düğümleri siler (tablo dizisini silmez), kovaları boşaltır, sayacı sıfırlar.
     void free_nodes() noexcept {
         for (size_t i = 0; i < cap_; ++i) {
@@ -188,13 +208,29 @@ public:
     StudentIndex(const StudentIndex&) = delete;
     StudentIndex& operator=(const StudentIndex&) = delete;
 
-    void put([[maybe_unused]] string_view word, [[maybe_unused]] ListId list) override {
+    void put(string_view word, ListId list) override {
         // TASK 3: Insert an owned key or update its existing value.
-        throw logic_error("TODO put");
+        size_t i = hash(word) % cap_;
+        for (Node* n = table_[i]; n; n = n->next) {
+            if (n->rec.word.view() == word) {  // kelime zaten var: sadece değeri güncelle
+                n->rec.list = list;
+                return;
+            }
+        }
+        table_[i] = memory::make<Node>(word, list, table_[i]);  // yoksa kovanın başına ekle
+        ++count_;
+        if (count_ > cap_) grow();  // ortalama zincir boyu 1'i geçince kovaları 2 katına çıkar
     }
-    bool find([[maybe_unused]] string_view word, [[maybe_unused]] ListId& result) override {
+    bool find(string_view word, ListId& result) override {
         // TASK 4: Return the value on a hit and leave the output alone on a miss.
-        throw logic_error("TODO find");
+        size_t i = hash(word) % cap_;
+        for (Node* n = table_[i]; n; n = n->next) {
+            if (n->rec.word.view() == word) {
+                result = n->rec.list;
+                return true;
+            }
+        }
+        return false;  // bulunamadı: result'a dokunma
     }
     bool erase([[maybe_unused]] string_view word) override {
         // TASK 5: Remove the key and release its owned storage.
