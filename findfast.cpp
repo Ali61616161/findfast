@@ -232,9 +232,20 @@ public:
         }
         return false;  // bulunamadı: result'a dokunma
     }
-    bool erase([[maybe_unused]] string_view word) override {
-        // TASK 5: Remove the key and release its owned storage.
-        throw logic_error("TODO erase");
+    bool erase(string_view word) override {
+        // TASK 5: Kelimeyi zincirden çıkar ve düğümünü sil.
+        size_t i = hash(word) % cap_;
+        Node* prev = nullptr;                  // bir önceki düğüm (ilk düğümde yok)
+        for (Node* n = table_[i]; n; prev = n, n = n->next) {
+            if (n->rec.word.view() == word) {
+                if (prev) prev->next = n->next;   // ortadaysa: önceki düğüm bizi atlasın
+                else table_[i] = n->next;         // ilkse: kovanın başı sıradaki olsun
+                memory::destroy(n);               // düğümü (ve içindeki kelimeyi) sil
+                --count_;
+                return true;
+            }
+        }
+        return false;                          // kelime yoktu
     }
     size_t size() const override {
         // TASK 6: Farklı kelime sayısını döndür.
@@ -242,11 +253,18 @@ public:
     }
 
     void clear() override {
-        // TASK 7: Release storage and reset the fields for reuse.
+        // TASK 7: Her şeyi sil, tabloyu 16 kovayla yeniden kur (tekrar kullanılabilsin).
+        Node** fresh = make_table(16);   // önce yenisini al: hata olursa eski tablo bozulmasın
+        free_nodes();                    // bütün düğümleri sil
+        memory::deallocate(table_);      // eski kova dizisini bırak
+        table_ = fresh;
+        cap_ = 16;
     }
 
     ~StudentIndex() override {
-        // TASK 8: Release all remaining storage.
+        // TASK 8: Kalan bütün belleği bırak.
+        free_nodes();                    // düğümler
+        memory::deallocate(table_);      // kova dizisi
     }
 };
 
