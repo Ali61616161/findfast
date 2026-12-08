@@ -19,12 +19,8 @@ Hedef: `SUMMARY 20/20`. Sonra siteden `findfast.cpp` yüklenir.
 | Kişi | Branch | Yapı |
 |---|---|---|
 | Ali | `ali-chaining` | Zincirleme hash tablosu |
-| Ata | `arkadas1-open` | Açık adresli hash tablosu |
-| Berk | `arkadas2-tree` | AVL / red-black ağaç veya trie |
+| Ata | `ata-open` | Açık adresli hash tablosu |
+| Berk | `berk-tree` | AVL / red-black ağaç veya trie |
 
 Herkes kendi branch'inde çalışır, `main`'e sadece teslim edilecek sürüm girer.
 Her sürüm 20/20 almalı; sonra benchmark süresi ve tepe bellek karşılaştırılır (rapora yazılır).
-
-## Teslim
-- Son tarih: 7 Aralık. Sunum: 7-11 Aralık (yüz yüze). Herkes kodun her satırını anlatabilmeli.
-- Siteye: `findfast.cpp` (+ rapor, kendi testlerimiz, katkı beyanı).
